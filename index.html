@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Manajemen Stok Sparepart & QR Code</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Icons: Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Library QR Code Scanner (html5-qrcode) -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- Library QR Code Generator (qrcodejs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* Print Styles for QR Label */
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                    <i class="ph-bold ph-package text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-900 leading-tight text-sm sm:text-base">Stok Sparepart</h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">Database Lokal & QR Management</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="openScannerModal('search')" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm cursor-pointer">
+                    <i class="ph-bold ph-qr-code text-base"></i>
+                    <span>Scan QR</span>
+                </button>
+                <button onclick="openItemModal()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm cursor-pointer">
+                    <i class="ph-bold ph-plus text-base"></i>
+                    <span class="hidden sm:inline">Barang Baru</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Dashboard Summary Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3 sm:gap-4">
+                <div class="bg-blue-50 text-blue-600 p-3 rounded-xl">
+                    <i class="ph-duotone ph-boxes text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Total Jenis</p>
+                    <h2 id="stat-total-items" class="text-xl sm:text-2xl font-bold text-slate-900">0</h2>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3 sm:gap-4">
+                <div class="bg-indigo-50 text-indigo-600 p-3 rounded-xl">
+                    <i class="ph-duotone ph-stack text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Total Stok Unit</p>
+                    <h2 id="stat-total-stock" class="text-xl sm:text-2xl font-bold text-slate-900">0</h2>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3 sm:gap-4">
+                <div class="bg-emerald-50 text-emerald-600 p-3 rounded-xl">
+                    <i class="ph-duotone ph-arrow-down-left text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Transaksi Masuk</p>
+                    <h2 id="stat-total-in" class="text-xl sm:text-2xl font-bold text-emerald-600">0</h2>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3 sm:gap-4">
+                <div class="bg-rose-50 text-rose-600 p-3 rounded-xl">
+                    <i class="ph-duotone ph-arrow-up-right text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Transaksi Keluar</p>
+                    <h2 id="stat-total-out" class="text-xl sm:text-2xl font-bold text-rose-600">0</h2>
+                </div>
+            </div>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+            <button onclick="switchTab('stok')" id="tab-btn-stok" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition bg-indigo-600 text-white shadow-sm cursor-pointer flex items-center gap-2">
+                <i class="ph-bold ph-list-bullets"></i> Daftar Stok Barang
+            </button>
+            <button onclick="switchTab('riwayat')" id="tab-btn-riwayat" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer flex items-center gap-2">
+                <i class="ph-bold ph-clock-counter-clockwise"></i> Riwayat Masuk / Keluar
+            </button>
+            <button onclick="switchTab('backup')" id="tab-btn-backup" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer flex items-center gap-2">
+                <i class="ph-bold ph-database"></i> Backup / Restore
+            </button>
+        </div>
+
+        <!-- TAB 1: DAFTAR STOK BARANG -->
+        <section id="tab-stok" class="space-y-4">
+            <!-- Search & Filter Bar -->
+            <div class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                <div class="relative flex-1">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                    <input type="text" id="search-input" oninput="renderInventoryTable()" placeholder="Cari nama sparepart atau Part No / Kode QR..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="stock-filter" onchange="renderInventoryTable()" class="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                        <option value="all">Semua Stok</option>
+                        <option value="low">Stok Menipis / Habis (≤ 1)</option>
+                        <option value="available">Stok Tersedia (> 0)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs uppercase tracking-wider">
+                                <th class="px-4 py-3.5 w-12 text-center">No</th>
+                                <th class="px-4 py-3.5">Nama / Deskripsi</th>
+                                <th class="px-4 py-3.5">Part No / Kode QR</th>
+                                <th class="px-4 py-3.5 text-center">Stok</th>
+                                <th class="px-4 py-3.5">Tgl Masuk Terakhir</th>
+                                <th class="px-4 py-3.5">Tgl Keluar Terakhir</th>
+                                <th class="px-4 py-3.5 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-tbody" class="divide-y divide-slate-100">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="inventory-empty" class="hidden py-12 text-center text-slate-500">
+                    <i class="ph-duotone ph-magnifying-glass text-4xl mb-2 text-slate-300"></i>
+                    <p class="text-sm">Tidak ada barang yang cocok dengan pencarian.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: RIWAYAT TRANSAKSI -->
+        <section id="tab-riwayat" class="hidden space-y-4">
+            <div class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                <div class="relative flex-1">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                    <input type="text" id="history-search" oninput="renderHistoryTable()" placeholder="Cari riwayat berdasarkan nama barang, part no, atau keterangan..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                </div>
+                <select id="history-filter" onchange="renderHistoryTable()" class="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <option value="all">Semua Transaksi</option>
+                    <option value="in">Barang Masuk (+)</option>
+                    <option value="out">Barang Keluar (-)</option>
+                </select>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs uppercase tracking-wider">
+                                <th class="px-4 py-3.5">Tanggal</th>
+                                <th class="px-4 py-3.5">Jenis</th>
+                                <th class="px-4 py-3.5">Barang / Part No</th>
+                                <th class="px-4 py-3.5 text-center">Jumlah</th>
+                                <th class="px-4 py-3.5">Keterangan / Keperluan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody" class="divide-y divide-slate-100">
+                            <!-- History rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="history-empty" class="hidden py-12 text-center text-slate-500">
+                    <i class="ph-duotone ph-clock-counter-clockwise text-4xl mb-2 text-slate-300"></i>
+                    <p class="text-sm">Belum ada riwayat transaksi masuk atau keluar.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: BACKUP & RESTORE -->
+        <section id="tab-backup" class="hidden">
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-50 text-indigo-600 p-3 rounded-xl">
+                            <i class="ph-duotone ph-download-simple text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900">Export Data (Backup)</h3>
+                            <p class="text-xs text-slate-500">Simpan cadangan database lokal ke perangkat Anda</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-3 pt-2">
+                        <button onclick="exportJSON()" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-4 rounded-xl text-sm font-medium transition cursor-pointer">
+                            <i class="ph-bold ph-file-code"></i> Export Full Database (.JSON)
+                        </button>
+                        <button onclick="exportCSV()" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-4 rounded-xl text-sm font-medium transition cursor-pointer">
+                            <i class="ph-bold ph-file-csv"></i> Export Daftar Stok (.CSV / Excel)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-amber-50 text-amber-600 p-3 rounded-xl">
+                            <i class="ph-duotone ph-upload-simple text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900">Import Data (Restore)</h3>
+                            <p class="text-xs text-slate-500">Pulihkan data dari file backup JSON sebelumnya</p>
+                        </div>
+                    </div>
+                    <div class="pt-2 space-y-3">
+                        <input type="file" id="import-file" accept=".json" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer border border-slate-200 rounded-xl p-1">
+                        <button onclick="importJSON()" class="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white py-2.5 px-4 rounded-xl text-sm font-medium transition cursor-pointer">
+                            <i class="ph-bold ph-arrows-clockwise"></i> Pulihkan dari File JSON
+                        </button>
+                        <hr class="border-slate-100 my-2">
+                        <button onclick="confirmResetData()" class="w-full flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-600 py-2 px-4 rounded-xl text-xs font-semibold transition cursor-pointer">
+                            <i class="ph-bold ph-trash"></i> Reset ke 100 Data Awal Dokumen
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+        Aplikasi Manajemen Stok Sparepart • Data tersimpan lokal di browser (`localStorage`)
+    </footer>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- 1. Modal Scan QR Code -->
+    <div id="modal-scanner" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                    <i class="ph-bold ph-qr-code text-indigo-600"></i> Scan QR Code Barang
+                </h3>
+                <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <div id="qr-reader" class="w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-50 min-h-[250px]"></div>
+                
+                <div class="text-center space-y-2">
+                    <p class="text-xs text-slate-500">Kamera tidak tersedia? Upload gambar QR Code:</p>
+                    <input type="file" id="qr-file-input" accept="image/*" onchange="scanQRFile(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-200 rounded-xl p-1">
+                </div>
+
+                <!-- Scan Result Area -->
+                <div id="scan-result-box" class="hidden p-4 rounded-xl border bg-slate-50 space-y-3">
+                    <!-- Dynamic result injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Modal Tambah / Edit Barang -->
+    <div id="modal-item" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="modal-item-title" class="font-bold text-slate-900">Tambah Barang Baru</h3>
+                <button onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <form id="form-item" onsubmit="saveItem(event)" class="p-5 space-y-4 overflow-y-auto">
+                <input type="hidden" id="item-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama / Deskripsi Barang *</label>
+                    <input type="text" id="item-name" required placeholder="Contoh: Gripper with rubber" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Part No / Kode QR *</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="item-partno" required placeholder="Contoh: F2.011.727" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                        <button type="button" onclick="openScannerModal('form')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0">
+                            <i class="ph-bold ph-qr-code text-base"></i> Scan
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Stok *</label>
+                        <input type="number" id="item-stock" required min="0" value="1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Lokasi / Rak</label>
+                        <input type="text" id="item-location" placeholder="Contoh: Rak A-2" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    </div>
+                </div>
+                <div id="item-initial-date-wrapper">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Masuk Awal</label>
+                    <input type="date" id="item-date-in" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Catatan</label>
+                    <textarea id="item-note" rows="2" placeholder="Opsional..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeItemModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer">Simpan Barang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Modal Transaksi Barang Masuk / Keluar -->
+    <div id="modal-tx" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div id="tx-header" class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="tx-title" class="font-bold text-slate-900">Barang Masuk</h3>
+                <button onclick="closeTxModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <form id="form-tx" onsubmit="saveTransaction(event)" class="p-5 space-y-4">
+                <input type="hidden" id="tx-item-id">
+                <input type="hidden" id="tx-type">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <p id="tx-item-name" class="font-semibold text-sm text-slate-900"></p>
+                    <p class="text-xs text-slate-500 mt-0.5">Part No: <span id="tx-item-partno" class="font-mono font-medium text-slate-700"></span> • Stok Saat Ini: <span id="tx-item-stock" class="font-bold text-indigo-600"></span></p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal *</label>
+                        <input type="date" id="tx-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah *</label>
+                        <input type="number" id="tx-qty" required min="1" value="1" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Keperluan</label>
+                    <input type="text" id="tx-note" placeholder="Contoh: Pembelian baru / Dipakai mesin XL105" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeTxModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                    <button type="submit" id="tx-submit-btn" class="px-5 py-2 rounded-xl text-sm font-medium text-white shadow-sm cursor-pointer">Simpan Transaksi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Modal Lihat / Cetak QR Code -->
+    <div id="modal-qr-view" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900">Label QR Code Barang</h3>
+                <button onclick="closeQRViewModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <div id="print-area" class="p-6 flex flex-col items-center text-center space-y-3">
+                <div id="qrcode-canvas" class="p-3 bg-white border-2 border-slate-800 rounded-xl"></div>
+                <div>
+                    <p id="qr-view-partno" class="font-mono font-bold text-base text-slate-900"></p>
+                    <p id="qr-view-name" class="text-xs text-slate-600 mt-1 max-w-[240px]"></p>
+                </div>
+            </div>
+            <div class="px-5 py-4 bg-slate-50 border-t border-slate-100 flex gap-2">
+                <button onclick="window.print()" class="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+                    <i class="ph-bold ph-printer"></i> Cetak Label
+                </button>
+                <button onclick="closeQRViewModal()" class="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-sm font-medium cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+        <div id="toast-content" class="px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 text-white bg-slate-900"></div>
+    </div>
+
+    <!-- Custom Confirm Dialog -->
+    <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="font-bold text-slate-900 text-base">Konfirmasi</h3>
+            <p id="confirm-message" class="text-sm text-slate-600"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal(false)" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                <button onclick="closeConfirmModal(true)" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= STORAGE KEYS =================
+        const STORAGE_KEY_ITEMS = 'stok_sparepart_items_v1';
+        const STORAGE_KEY_TX = 'stok_sparepart_tx_v1';
+
+        // ================= INITIAL PRE-LOADED DATA (100 Items) =================
+        const INITIAL_PARTS = [
+            ["Gripper with rubber", "F2.011.727"],
+            ["Pressure switch for cooling system", "PS3-W3S"],
+            ["Plug for Pressure switch", "PS3-W4S"],
+            ["Valve MEBH-4/2-QS-6-SA replacement", "M2.184.1121/05"],
+            ["Valve JMEBH-4/2-QS-6-SA festo original", "M2.184.1131/01"],
+            ["Servo drive replacement", "L2.105.1311/01"],
+            ["Pulley", "F2.028.023"],
+            ["Pulley", "F2.028.011"],
+            ["sensor", "F2.110.1463 F2.110.1462"],
+            ["Cylinder good", "00.580.4615"],
+            ["SEMIFINISHED PROFILE", "F2.205.029"],
+            ["Toothed belt", "00.540.1526"],
+            ["Original Sensor", "F2.110.1331"],
+            ["belt", "F2.020.036"],
+            ["belt", "F4.020.292"],
+            ["air cylinder good quality", "ADVC-25-25-A-P-A"],
+            ["servo-drive", "71.112.1311/03"],
+            ["Geared motor", "61.144.1121/03"],
+            ["XL105 ink fountain divider", "F2.008.110 F2.008.109"],
+            ["CD102 ink fountain divider", "FF"],
+            ["Pulley", "F2.028.522"],
+            ["Toothed belt", "SP-022"],
+            ["Pulley", "F2.028.551"],
+            ["Toothed Belt", "00.580.5367"],
+            ["Toothed Belt", "00.580.5161"],
+            ["Tooth lock washer", "F2.020.017"],
+            ["seal for festo valve good quality", "SP-027"],
+            ["Flat module SEK2 Bogen 009", "00.785.1185/01"],
+            ["ICPB/IOPB board", "00.785.0117/12 / 00.785.0097/05"],
+            ["Fan replacement", "F2.115.2531"],
+            ["fan original factory", "C2.115.1421"],
+            ["blower D2E146-AP43-90 good quality", "MA.115.2501"],
+            ["CD102 clamp replacement Clamp H5 L996 mm", "00.580.4129"],
+            ["clamp bag for 00.580.4129", "00.580.4129-BAG"],
+            ["XL105 clamp Replacement", "F4.334.039"],
+            ["XL105 clamp bag for F4.334.039", "F4.334.039-BAG"],
+            ["Lamp 400V,6200W Good quality", "F7.170.0771/03"],
+            ["XL105 servo drive Replacement new", "F2.105.1181"],
+            ["Gear for servo drive Replacement new", "F2.105.1181-GEAR"],
+            ["seal for festo valve good quality", "SP-040"],
+            ["Pneumatic cylinder China made", "F4.334.003"],
+            ["Cylinder China made", "00.580.4516"],
+            ["Cylinder Good quality", "F9.334.001"],
+            ["Seal for Festo valve (20pcs)", "SP-044"],
+            ["Heidelberg original Pressure regulator", "F4.335.011"],
+            ["Gear for servo drive Replacement new", "F2.105.1181-G2"],
+            ["XL105 pneumatic cylinder D20 H36", "F4.334.013/02"],
+            ["CD102 clamp replacement Clamp H5 L1049 mm", "87.334.017"],
+            ["Heidelberg NT2000 circuit board", "00.785.0420/11"],
+            ["Heidelberg SAK2 circuit board", "00.785.0215/05"],
+            ["Heidelberg original new EAK4 board", "00.785.1046/03"],
+            ["Circuit board/ replacement", "SEK2"],
+            ["Gripper/ replacement", "F2.013.108"],
+            ["Fan 120*120*38mm", "C5.115.2421"],
+            ["Blower", "F2.115.2521"],
+            ["Valve", "F4.335.004"],
+            ["Cylinder", "F4.334.036"],
+            ["Cylinder", "F4.334.026"],
+            ["Cylinder", "L2.334.009"],
+            ["PDCM module replacement", "00.785.0244/06"],
+            ["cylinder", "F4.334.044"],
+            ["Rotary Union CD", "00.580.2807"],
+            ["Filter", "00.580.6146"],
+            ["sensor", "61.198.1563"],
+            ["Module LTM2-3000-S original new", "00.785.0860/06"],
+            ["Motor", "G2.144.1141"],
+            ["motor", "61.144.116"],
+            ["Sparator finger original", "F2.028.476S"],
+            ["Pneumatic Spring", "00.580.6014"],
+            ["Air filter", "00.580.5379"],
+            ["valve original", "G2.335.492"],
+            ["Polar 115X encoder", "8.5020.0020.2000.0014"],
+            ["cam follower", "TC.011.121"],
+            ["encoder", "GI341.Z07"],
+            ["XL102 machine infra red drier", "ME203/CN"],
+            ["XL105 machine air hose (45cm)", "HOSE-45CM"],
+            ["CD102 machine air hose (60cm)", "HOSE-60CM"],
+            ["Rotary valve XL", "00.580.4755"],
+            ["Lifting sucker pair", "F2.028.267S"],
+            ["Airduc hose/30mm", "355-0030-0000"],
+            ["Airduc hose/32mm transparant", "355-0032-0000"],
+            ["Airduc hose/40m", "301-0040-0000"],
+            ["Airduc hose/55mm", "355-0055-0000"],
+            ["Sheet catcher non-stop version manual", "F9.334.013"],
+            ["Toothed belt", "00.581.0211"],
+            ["Sensor OPT RS PROX", "00.783.0388"],
+            ["Pneumatic Spring (500N)", "00.580.6255"],
+            ["Pneumatic Spring (400N)", "00.580.5205"],
+            ["Pneumatic Spring (100N)", "00.580.4908"],
+            ["Cylinder/valve unit", "F7.335.003"],
+            ["Cylinder/valve unit", "F4.335.056"],
+            ["Cylinder roll gerak", "F4.334.002"],
+            ["Stop DS.OS", "F9.334.012"],
+            ["Support DS / OS", "OS,71.010.310 DS,71.010.308"],
+            ["Cylinder roll plat", "F4.334.048"],
+            ["Cylinder roll intermediate CD", "00.580.3387"],
+            ["plate", "71.010.013"],
+            ["Rubber washup blade DC", "C3.010.191"],
+            ["Sensor cucian impresen", "F2.110.1381"],
+            ["Sensor cucian XL", "F2.110.1321"]
+        ];
+
+        // ================= STATE =================
+        let items = [];
+        let transactions = [];
+        let html5QrCode = null;
+        let scannerMode = 'search'; // 'search' | 'form'
+        let confirmCallback = null;
+
+        // ================= INIT =================
+        function getTodayStr() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function initApp() {
+            const savedItems = localStorage.getItem(STORAGE_KEY_ITEMS);
+            const savedTx = localStorage.getItem(STORAGE_KEY_TX);
+
+            if (savedItems) {
+                items = JSON.parse(savedItems);
+            } else {
+                seedInitialData();
+            }
+
+            transactions = savedTx ? JSON.parse(savedTx) : [];
+            renderAll();
+        }
+
+        function seedInitialData() {
+            const today = getTodayStr();
+            items = INITIAL_PARTS.map((pair, idx) => ({
+                id: 'item_' + (idx + 1) + '_' + Date.now(),
+                name: pair[0],
+                partNo: pair[1] || `SP-${String(idx + 1).padStart(3, '0')}`,
+                stock: 1,
+                location: 'Gudang Utama',
+                lastIn: today,
+                lastOut: '',
+                note: ''
+            }));
+            transactions = [];
+            saveStorage();
+        }
+
+        function saveStorage() {
+            localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
+            localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+        }
+
+        // ================= UI HELPERS =================
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const content = document.getElementById('toast-content');
+            const colors = {
+                success: 'bg-emerald-600',
+                error: 'bg-rose-600',
+                info: 'bg-indigo-600'
+            };
+            const icons = {
+                success: 'ph-check-circle',
+                error: 'ph-warning-circle',
+                info: 'ph-info'
+            };
+            content.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 text-white ${colors[type] || colors.info}`;
+            content.innerHTML = `<i class="ph-bold ${icons[type] || icons.info} text-lg"></i> <span>${msg}</span>`;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.remove('translate-y-4', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        function showConfirm(message, callback) {
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = callback;
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        function closeConfirmModal(result) {
+            document.getElementById('modal-confirm').classList.add('hidden');
+            if (result && typeof confirmCallback === 'function') {
+                confirmCallback();
+            }
+            confirmCallback = null;
+        }
+
+        function formatDateID(dateStr) {
+            if (!dateStr) return '-';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function switchTab(tabName) {
+            ['stok', 'riwayat', 'backup'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-medium transition bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer flex items-center gap-2';
+            });
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-medium transition bg-indigo-600 text-white shadow-sm cursor-pointer flex items-center gap-2';
+        }
+
+        // ================= RENDERING =================
+        function renderAll() {
+            renderStats();
+            renderInventoryTable();
+            renderHistoryTable();
+        }
+
+        function renderStats() {
+            const totalItems = items.length;
+            const totalStock = items.reduce((sum, i) => sum + (Number(i.stock) || 0), 0);
+            const totalIn = transactions.filter(t => t.type === 'in').length;
+            const totalOut = transactions.filter(t => t.type === 'out').length;
+
+            document.getElementById('stat-total-items').textContent = totalItems;
+            document.getElementById('stat-total-stock').textContent = totalStock;
+            document.getElementById('stat-total-in').textContent = totalIn;
+            document.getElementById('stat-total-out').textContent = totalOut;
+        }
+
+        function renderInventoryTable() {
+            const q = document.getElementById('search-input').value.trim().toLowerCase();
+            const filter = document.getElementById('stock-filter').value;
+            const tbody = document.getElementById('inventory-tbody');
+            const emptyState = document.getElementById('inventory-empty');
+
+            const filtered = items.filter(item => {
+                const matchText = item.name.toLowerCase().includes(q) || item.partNo.toLowerCase().includes(q);
+                const matchStock = filter === 'all' ? true : (filter === 'low' ? item.stock <= 1 : item.stock > 0);
+                return matchText && matchStock;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map((item, idx) => {
+                const stockBadge = item.stock === 0 
+                    ? 'bg-rose-100 text-rose-700' 
+                    : (item.stock <= 1 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 text-center text-slate-400 text-xs font-medium">${idx + 1}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-900">${escapeHtml(item.name)}</div>
+                            ${item.location ? `<div class="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5"><i class="ph ph-map-pin"></i> ${escapeHtml(item.location)}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3">
+                            <span class="font-mono text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded-lg border border-slate-200">${escapeHtml(item.partNo)}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center justify-center min-w-[2.25rem] px-2 py-1 rounded-full text-xs font-bold ${stockBadge}">${item.stock}</span>
+                        </td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${formatDateID(item.lastIn)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${formatDateID(item.lastOut)}</td>
+                        <td class="px-4 py-3">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="openTxModal('${item.id}', 'in')" title="Barang Masuk (+)" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer">
+                                    <i class="ph-bold ph-plus-circle text-base"></i>
+                                </button>
+                                <button onclick="openTxModal('${item.id}', 'out')" title="Barang Keluar (-)" class="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer">
+                                    <i class="ph-bold ph-minus-circle text-base"></i>
+                                </button>
+                                <button onclick="openQRViewModal('${item.id}')" title="Lihat / Cetak QR" class="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer">
+                                    <i class="ph-bold ph-qr-code text-base"></i>
+                                </button>
+                                <button onclick="openItemModal('${item.id}')" title="Edit Barang" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+                                    <i class="ph-bold ph-pencil-simple text-base"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" title="Hapus" class="p-1.5 rounded-lg bg-slate-100 text-rose-500 hover:bg-rose-50 transition cursor-pointer">
+                                    <i class="ph-bold ph-trash text-base"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderHistoryTable() {
+            const q = document.getElementById('history-search').value.trim().toLowerCase();
+            const filter = document.getElementById('history-filter').value;
+            const tbody = document.getElementById('history-tbody');
+            const emptyState = document.getElementById('history-empty');
+
+            const filtered = [...transactions].reverse().filter(tx => {
+                const matchType = filter === 'all' ? true : tx.type === filter;
+                const matchText = tx.itemName.toLowerCase().includes(q) || tx.partNo.toLowerCase().includes(q) || (tx.note || '').toLowerCase().includes(q);
+                return matchType && matchText;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(tx => {
+                const isIn = tx.type === 'in';
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 text-xs font-medium text-slate-700">${formatDateID(tx.date)}</td>
+                        <td class="px-4 py-3">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                <i class="ph-bold ${isIn ? 'ph-arrow-down-left' : 'ph-arrow-up-right'}"></i>
+                                ${isIn ? 'MASUK' : 'KELUAR'}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-900">${escapeHtml(tx.itemName)}</div>
+                            <div class="text-[11px] font-mono text-slate-500">${escapeHtml(tx.partNo)}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center font-bold ${isIn ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isIn ? '+' : '-'}${tx.qty}
+                        </td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(tx.note || '-')}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        // ================= CRUD BARANG =================
+        function openItemModal(id = null, prefillPartNo = '') {
+            document.getElementById('form-item').reset();
+            const title = document.getElementById('modal-item-title');
+            const dateWrapper = document.getElementById('item-initial-date-wrapper');
+
+            if (id) {
+                const item = items.find(i => i.id === id);
+                if (!item) return;
+                title.textContent = 'Edit Barang';
+                document.getElementById('item-id').value = item.id;
+                document.getElementById('item-name').value = item.name;
+                document.getElementById('item-partno').value = item.partNo;
+                document.getElementById('item-stock').value = item.stock;
+                document.getElementById('item-location').value = item.location || '';
+                document.getElementById('item-note').value = item.note || '';
+                dateWrapper.classList.add('hidden');
+            } else {
+                title.textContent = 'Tambah Barang Baru';
+                document.getElementById('item-id').value = '';
+                document.getElementById('item-partno').value = prefillPartNo;
+                document.getElementById('item-stock').value = 1;
+                document.getElementById('item-date-in').value = getTodayStr();
+                dateWrapper.classList.remove('hidden');
+            }
+            document.getElementById('modal-item').classList.remove('hidden');
+        }
+
+        function closeItemModal() {
+            document.getElementById('modal-item').classList.add('hidden');
+        }
+
+        function saveItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('item-id').value;
+            const name = document.getElementById('item-name').value.trim();
+            const partNo = document.getElementById('item-partno').value.trim();
+            const stock = parseInt(document.getElementById('item-stock').value, 10) || 0;
+            const location = document.getElementById('item-location').value.trim();
+            const note = document.getElementById('item-note').value.trim();
+
+            if (id) {
+                const idx = items.findIndex(i => i.id === id);
+                if (idx !== -1) {
+                    items[idx] = { ...items[idx], name, partNo, stock, location, note };
+                    showToast('Data barang berhasil diperbarui');
+                }
+            } else {
+                const dateIn = document.getElementById('item-date-in').value || getTodayStr();
+                const newItem = {
+                    id: 'item_' + Date.now(),
+                    name, partNo, stock, location,
+                    lastIn: stock > 0 ? dateIn : '',
+                    lastOut: '',
+                    note
+                };
+                items.unshift(newItem);
+                if (stock > 0) {
+                    transactions.push({
+                        id: 'tx_' + Date.now(),
+                        itemId: newItem.id,
+                        itemName: newItem.name,
+                        partNo: newItem.partNo,
+                        type: 'in',
+                        qty: stock,
+                        date: dateIn,
+                        note: 'Stok awal barang baru'
+                    });
+                }
+                showToast('Barang baru berhasil ditambahkan');
+            }
+
+            saveStorage();
+            closeItemModal();
+            renderAll();
+        }
+
+        function deleteItem(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            showConfirm(`Hapus barang "${item.name}" (${item.partNo})?`, () => {
+                items = items.filter(i => i.id !== id);
+                saveStorage();
+                renderAll();
+                showToast('Barang telah dihapus', 'info');
+            });
+        }
+
+        // ================= TRANSAKSI MASUK / KELUAR =================
+        function openTxModal(itemId, type) {
+            const item = items.find(i => i.id === itemId);
+            if (!item) return;
+
+            document.getElementById('form-tx').reset();
+            document.getElementById('tx-item-id').value = item.id;
+            document.getElementById('tx-type').value = type;
+            document.getElementById('tx-item-name').textContent = item.name;
+            document.getElementById('tx-item-partno').textContent = item.partNo;
+            document.getElementById('tx-item-stock').textContent = item.stock;
+            document.getElementById('tx-date').value = getTodayStr();
+            document.getElementById('tx-qty').value = 1;
+
+            const isIn = type === 'in';
+            document.getElementById('tx-title').textContent = isIn ? 'Catat Barang Masuk (+)' : 'Catat Barang Keluar (-)';
+            const btn = document.getElementById('tx-submit-btn');
+            btn.textContent = isIn ? 'Simpan Barang Masuk' : 'Simpan Barang Keluar';
+            btn.className = `px-5 py-2 rounded-xl text-sm font-medium text-white shadow-sm cursor-pointer ${isIn ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`;
+
+            document.getElementById('modal-tx').classList.remove('hidden');
+        }
+
+        function closeTxModal() {
+            document.getElementById('modal-tx').classList.add('hidden');
+        }
+
+        function saveTransaction(e) {
+            e.preventDefault();
+            const itemId = document.getElementById('tx-item-id').value;
+            const type = document.getElementById('tx-type').value;
+            const date = document.getElementById('tx-date').value;
+            const qty = parseInt(document.getElementById('tx-qty').value, 10) || 0;
+            const note = document.getElementById('tx-note').value.trim();
+
+            const item = items.find(i => i.id === itemId);
+            if (!item) return;
+
+            if (type === 'out' && qty > item.stock) {
+                showToast(`Stok tidak mencukupi! Stok tersedia hanya ${item.stock}.`, 'error');
+                return;
+            }
+
+            if (type === 'in') {
+                item.stock += qty;
+                item.lastIn = date;
+            } else {
+                item.stock -= qty;
+                item.lastOut = date;
+            }
+
+            transactions.push({
+                id: 'tx_' + Date.now(),
+                itemId: item.id,
+                itemName: item.name,
+                partNo: item.partNo,
+                type, qty, date, note
+            });
+
+            saveStorage();
+            closeTxModal();
+            renderAll();
+            showToast(type === 'in' ? 'Barang masuk berhasil dicatat' : 'Barang keluar berhasil dicatat');
+        }
+
+        // ================= QR CODE GENERATOR & PRINT =================
+        function openQRViewModal(itemId) {
+            const item = items.find(i => i.id === itemId);
+            if (!item) return;
+
+            document.getElementById('qr-view-partno').textContent = item.partNo;
+            document.getElementById('qr-view-name').textContent = item.name;
+            const container = document.getElementById('qrcode-canvas');
+            container.innerHTML = '';
+
+            new QRCode(container, {
+                text: item.partNo,
+                width: 180,
+                height: 180,
+                colorDark: "#0f172a",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            document.getElementById('modal-qr-view').classList.remove('hidden');
+        }
+
+        function closeQRViewModal() {
+            document.getElementById('modal-qr-view').classList.add('hidden');
+        }
+
+        // ================= QR CODE SCANNER =================
+        function openScannerModal(mode = 'search') {
+            scannerMode = mode;
+            const resBox = document.getElementById('scan-result-box');
+            resBox.classList.add('hidden');
+            resBox.innerHTML = '';
+            document.getElementById('qr-file-input').value = '';
+            document.getElementById('modal-scanner').classList.remove('hidden');
+
+            setTimeout(() => {
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("qr-reader");
+                }
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    (decodedText) => onScanSuccess(decodedText),
+                    () => {}
+                ).catch(() => {
+                    document.getElementById('qr-reader').innerHTML = `
+                        <div class="p-6 text-center text-xs text-slate-500">
+                            <i class="ph-duotone ph-camera-slash text-3xl text-slate-400 mb-2"></i>
+                            <p>Akses kamera tidak tersedia atau ditolak.<br>Silakan gunakan fitur upload gambar QR di bawah.</p>
+                        </div>
+                    `;
+                });
+            }, 200);
+        }
+
+        function closeScannerModal() {
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().catch(() => {}).finally(() => {
+                    document.getElementById('modal-scanner').classList.add('hidden');
+                });
+            } else {
+                document.getElementById('modal-scanner').classList.add('hidden');
+            }
+        }
+
+        function scanQRFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("qr-reader");
+            }
+            html5QrCode.scanFile(file, true)
+                .then(decodedText => onScanSuccess(decodedText))
+                .catch(() => showToast('QR Code tidak terbaca pada gambar tersebut.', 'error'));
+        }
+
+        function onScanSuccess(decodedText) {
+            const code = decodedText.trim();
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().catch(() => {});
+            }
+
+            if (scannerMode === 'form') {
+                document.getElementById('item-partno').value = code;
+                closeScannerModal();
+                showToast(`Kode QR "${code}" dimasukkan ke form`);
+                return;
+            }
+
+            // Search mode
+            const found = items.find(i => i.partNo.toLowerCase() === code.toLowerCase() || i.partNo.toLowerCase().includes(code.toLowerCase()));
+            const resBox = document.getElementById('scan-result-box');
+            resBox.classList.remove('hidden');
+
+            if (found) {
+                resBox.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">Barang Ditemukan</span>
+                            <h4 class="font-bold text-slate-900 mt-1">${escapeHtml(found.name)}</h4>
+                            <p class="text-xs font-mono text-slate-600">Part No: ${escapeHtml(found.partNo)}</p>
+                            <p class="text-xs text-slate-500 mt-1">Stok Saat Ini: <strong class="text-indigo-600">${found.stock}</strong></p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2">
+                        <button onclick="closeScannerModal(); openTxModal('${found.id}', 'in')" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-xl text-xs font-semibold cursor-pointer">+ Barang Masuk</button>
+                        <button onclick="closeScannerModal(); openTxModal('${found.id}', 'out')" class="bg-rose-600 hover:bg-rose-700 text-white py-2 rounded-xl text-xs font-semibold cursor-pointer">- Barang Keluar</button>
+                    </div>
+                `;
+            } else {
+                resBox.innerHTML = `
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Belum Terdaftar</span>
+                        <p class="text-xs text-slate-700 mt-1.5">Kode QR <strong class="font-mono">${escapeHtml(code)}</strong> tidak ditemukan di database lokal.</p>
+                    </div>
+                    <button onclick="closeScannerModal(); openItemModal(null, '${escapeHtml(code)}')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-xl text-xs font-semibold cursor-pointer">
+                        + Tambah sebagai Barang Baru
+                    </button>
+                `;
+            }
+        }
+
+        // ================= BACKUP / RESTORE =================
+        function exportJSON() {
+            const payload = { exportedAt: new Date().toISOString(), items, transactions };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup-stok-sparepart-${getTodayStr()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON berhasil diunduh');
+        }
+
+        function exportCSV() {
+            const headers = ['No', 'Nama Barang', 'Part No / QR', 'Stok', 'Lokasi', 'Tgl Masuk Terakhir', 'Tgl Keluar Terakhir', 'Catatan'];
+            const rows = items.map((i, idx) => [
+                idx + 1,
+                `"${(i.name || '').replace(/"/g, '""')}"`,
+                `"${(i.partNo || '').replace(/"/g, '""')}"`,
+                i.stock,
+                `"${(i.location || '').replace(/"/g, '""')}"`,
+                i.lastIn || '',
+                i.lastOut || '',
+                `"${(i.note || '').replace(/"/g, '""')}"`
+            ].join(','));
+            const csv = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `stok-sparepart-${getTodayStr()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Data CSV berhasil diunduh');
+        }
+
+        function importJSON() {
+            const fileInput = document.getElementById('import-file');
+            const file = fileInput.files[0];
+            if (!file) {
+                showToast('Pilih file JSON terlebih dahulu.', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data.items)) throw new Error('Format tidak valid');
+                    items = data.items;
+                    transactions = Array.isArray(data.transactions) ? data.transactions : [];
+                    saveStorage();
+                    renderAll();
+                    fileInput.value = '';
+                    showToast('Database berhasil dipulihkan dari JSON');
+                } catch (err) {
+                    showToast('File JSON tidak valid atau rusak.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function confirmResetData() {
+            showConfirm('Semua perubahan dan riwayat transaksi akan di-reset ke 100 data awal dokumen. Lanjutkan?', () => {
+                seedInitialData();
+                renderAll();
+                showToast('Data telah di-reset ke kondisi awal', 'info');
+            });
+        }
+
+        // Start App
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
